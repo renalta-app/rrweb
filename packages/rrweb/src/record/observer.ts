@@ -52,7 +52,7 @@ import type {
 } from '@rrweb/types';
 import MutationBuffer from './mutation';
 import { callbackWrapper } from './error-handler';
-import dom, { mutationObserverCtor } from '@rrweb/utils';
+import dom from '@rrweb/utils';
 
 export const mutationBuffers: MutationBuffer[] = [];
 
@@ -86,9 +86,10 @@ export function initMutationObserver(
   mutationBuffers.push(mutationBuffer);
   // see mutation.ts for details
   mutationBuffer.init(options);
-  const observer = new (mutationObserverCtor() as new (
-    callback: MutationCallback,
-  ) => MutationObserver)(
+  // Use native MutationObserver instead of rrweb's "untainted" version
+  // which doesn't work on iOS WKWebView (callbacks never fire)
+  // See: https://github.com/rrweb-io/rrweb/issues/1690
+  const observer = new MutationObserver(
     callbackWrapper(mutationBuffer.processMutations.bind(mutationBuffer)),
   );
   observer.observe(rootEl, {
@@ -168,8 +169,8 @@ function initMoveObserver({
           typeof DragEvent !== 'undefined' && evt instanceof DragEvent
             ? IncrementalSource.Drag
             : evt instanceof MouseEvent
-            ? IncrementalSource.MouseMove
-            : IncrementalSource.TouchMove,
+              ? IncrementalSource.MouseMove
+              : IncrementalSource.TouchMove,
         );
       }),
       threshold,
